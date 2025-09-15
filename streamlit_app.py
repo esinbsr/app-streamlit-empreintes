@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image, ExifTags
 import os
 from datetime import datetime
-from sqlalchemy import Table, Column, Integer, String, Float, MetaData, ForeignKey
+from sqlalchemy import Table, MetaData, Float, ForeignKey
 from sqlalchemy.orm import sessionmaker
 from keras.models import load_model
 import geocoder
@@ -11,8 +11,6 @@ import espece
 
 # configuration  ***************************************************************
 st.set_page_config(page_title="Identification d'empreintes animales (icône 🐾)", layout="wide")
-
-
 
 MODEL_PATH = "./empreintes_model.keras"
 IMG_SIZE = (224, 224)
@@ -23,7 +21,6 @@ logo_vert = Image.open("./assets/img/logo.png")
 # --- SIDEBAR ---
 st.sidebar.image(logo_vert, width=150)
 st.sidebar.title("To know them is to love them")
-
 choix = st.sidebar.radio("Aller à :", ["Accueil", "Les espèces reconnaissables"])
 
 # chargement de css ***************************************************************
@@ -46,32 +43,9 @@ conn = st.connection("empreintes_db", type="sql")
 engine = conn.engine
 metadata = MetaData()
 
-species_table = Table(
-    'species', metadata,
-    Column('species_id', Integer, primary_key=True),
-    Column('species_name', String),
-    Column('latin_name', String),
-    Column('description', String),
-    Column('family', String),
-    Column('size', String),
-    Column('habitat', String),
-    Column('region', String),
-    Column('fun_fact', String),
-    Column('image_link', String),
-    Column('image_classe_link', String)
-)
-
-user_images_table = Table(
-    'user_images', metadata,
-    Column('image_id', Integer, primary_key=True),
-    Column('image_link', String),
-    Column('predicted_class', String),
-    Column('confidence', Float),
-    Column('datetime', String),
-    Column('latitude', Float),
-    Column('longitude', Float),
-    Column('species_id', Integer, ForeignKey('species.species_id'))
-)
+# ---------------- Tables via introspection ----------------
+species_table = Table('species', metadata, autoload_with=engine)
+user_images_table = Table('user_images', metadata, autoload_with=engine)
 
 Session = sessionmaker(bind=engine)
 session = Session()
@@ -102,11 +76,8 @@ def get_gps_from_exif(img):
         return None, None
 
 # interface ***************************************************************
-
 if choix == "Accueil":
-
     st.markdown('<html lang="fr">', unsafe_allow_html=True)
-
 
     st.title("Identification d'empreintes animales")
     st.subheader("Choisis une méthode :")
@@ -177,5 +148,4 @@ if choix == "Accueil":
             session.commit()
 
 elif choix == "Les espèces reconnaissables":
-    import espece
     espece.show(engine, species_table)
