@@ -7,14 +7,24 @@ from sqlalchemy import Table, Column, Integer, String, Float, MetaData, ForeignK
 from sqlalchemy.orm import sessionmaker
 from keras.models import load_model
 import geocoder
+import espece
 
 # configuration  ***************************************************************
 st.set_page_config(page_title="Identification d'empreintes animales (icône 🐾)", layout="wide")
+
+
 
 MODEL_PATH = "./empreintes_model.keras"
 IMG_SIZE = (224, 224)
 UPLOAD_DIR = "validated_images"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+logo_vert = Image.open("./assets/img/logo.png")
+
+# --- SIDEBAR ---
+st.sidebar.image(logo_vert, width=150)
+st.sidebar.title("To know them is to love them")
+
+choix = st.sidebar.radio("Aller à :", ["Accueil", "Les espèces reconnaissables"])
 
 # chargement de css ***************************************************************
 def local_css(file_name):
@@ -47,7 +57,8 @@ species_table = Table(
     Column('habitat', String),
     Column('region', String),
     Column('fun_fact', String),
-    Column('image_link', String)
+    Column('image_link', String),
+    Column('image_classe_link', String)
 )
 
 user_images_table = Table(
@@ -92,73 +103,79 @@ def get_gps_from_exif(img):
 
 # interface ***************************************************************
 
-st.markdown('<html lang="fr">', unsafe_allow_html=True)
+if choix == "Accueil":
+
+    st.markdown('<html lang="fr">', unsafe_allow_html=True)
 
 
-st.title("Identification d'empreintes animales")
-st.subheader("Choisis une méthode :")
+    st.title("Identification d'empreintes animales")
+    st.subheader("Choisis une méthode :")
 
-col1, col2 = st.columns(2)
-uploaded_image = None
+    col1, col2 = st.columns(2)
+    uploaded_image = None
 
-with col1:
-    st.header("📷 Caméra")
-    uploaded_image = st.camera_input("Prends une photo de l’empreinte (ouvrir caméra)")
+    with col1:
+        st.header("Caméra")
+        uploaded_image = st.camera_input("Prends une photo de l’empreinte (ouvrir caméra)")
 
-with col2:
-    st.header("📂 Téléverser une image")
-    uploaded_image = st.file_uploader("Téléverse une image (sélectionne un fichier)", type=["png", "jpg", "jpeg"])
+    with col2:
+        st.header("Téléverser une image")
+        uploaded_image = st.file_uploader("Téléverse une image (sélectionne un fichier)", type=["png", "jpg", "jpeg"])
 
-# traitement image 
-if uploaded_image is not None:
-    image = Image.open(uploaded_image).convert("RGB")
-    st.image(image, caption="Image sélectionnée (photo de l'empreinte)", use_container_width=True)
+    # traitement image 
+    if uploaded_image is not None:
+        image = Image.open(uploaded_image).convert("RGB")
+        st.image(image, caption="Image sélectionnée (photo de l'empreinte)", use_container_width=True)
 
-    latitude, longitude = get_gps_from_exif(image)
-    if latitude is None or longitude is None:
-        g = geocoder.ip('me')
-        if g.ok:
-            latitude, longitude = g.latlng
+        latitude, longitude = get_gps_from_exif(image)
+        if latitude is None or longitude is None:
+            g = geocoder.ip('me')
+            if g.ok:
+                latitude, longitude = g.latlng
+            else:
+                latitude, longitude = None, None
+
+        img_array = np.array(image.resize(IMG_SIZE)) / 255.0
+        img_array = np.expand_dims(img_array, axis=0)
+
+        preds = model.predict(img_array)
+        pred_index = np.argmax(preds)
+        pred_confidence = float(preds[0][pred_index] * 100)
+        pred_class_name = class_names[pred_index]
+
+        st.success(f"C'est un {pred_class_name} avec {pred_confidence:.2f}% de confiance.")
+
+        query = session.query(species_table).filter_by(species_name=pred_class_name).first()
+        species_id = query.species_id if query else None
+
+        if query:
+            st.subheader(f"{pred_class_name}")
+            st.markdown(f"**Nom scientifique :** {query.latin_name}")
+            st.markdown(f"**Description :** {query.description}")
+            st.markdown(f"**Famille :** {query.family}")
+            st.markdown(f"**Taille / habitat :** {query.size} / {query.habitat}")
+            st.markdown(f"**Région :** {query.region}")
+            st.markdown(f"**Fun fact :** {query.fun_fact}")
+            st.image(query.image_classe_link, caption=f"Photo représentative de l'espèce : {pred_class_name}", use_container_width=True)
         else:
-            latitude, longitude = None, None
+            st.warning("Aucune information trouvée dans la base pour cette espèce.")
 
-    img_array = np.array(image.resize(IMG_SIZE)) / 255.0
-    img_array = np.expand_dims(img_array, axis=0)
+        if pred_confidence >= 70:
+            save_path = os.path.join(UPLOAD_DIR, f"{pred_class_name}_{np.random.randint(1000)}.png")
+            image.save(save_path)
 
-    preds = model.predict(img_array)
-    pred_index = np.argmax(preds)
-    pred_confidence = float(preds[0][pred_index] * 100)
-    pred_class_name = class_names[pred_index]
+            insert_stmt = user_images_table.insert().values(
+                predicted_class=pred_class_name,
+                image_link=save_path,
+                confidence=pred_confidence,
+                datetime=datetime.now().isoformat(),
+                latitude=latitude,
+                longitude=longitude,
+                species_id=species_id
+            )
+            session.execute(insert_stmt)
+            session.commit()
 
-    st.success(f"✅ C'est un {pred_class_name} avec {pred_confidence:.2f}% de confiance.")
-
-    query = session.query(species_table).filter_by(species_name=pred_class_name).first()
-    species_id = query.species_id if query else None
-
-    if query:
-        st.subheader(f"{pred_class_name}")
-        st.markdown(f"**Nom scientifique :** {query.latin_name}")
-        st.markdown(f"**Description :** {query.description}")
-        st.markdown(f"**Famille :** {query.family}")
-        st.markdown(f"**Taille / habitat :** {query.size} / {query.habitat}")
-        st.markdown(f"**Région :** {query.region}")
-        st.markdown(f"**Fun fact :** {query.fun_fact}")
-        st.image(query.image_link, caption=f"Photo représentative de l'espèce : {pred_class_name}", use_container_width=True)
-    else:
-        st.warning("⚠️ Aucune information trouvée dans la base pour cette espèce.")
-
-    if pred_confidence >= 70:
-        save_path = os.path.join(UPLOAD_DIR, f"{pred_class_name}_{np.random.randint(1000)}.png")
-        image.save(save_path)
-
-        insert_stmt = user_images_table.insert().values(
-            predicted_class=pred_class_name,
-            image_link=save_path,
-            confidence=pred_confidence,
-            datetime=datetime.now().isoformat(),
-            latitude=latitude,
-            longitude=longitude,
-            species_id=species_id
-        )
-        session.execute(insert_stmt)
-        session.commit()
+elif choix == "Les espèces reconnaissables":
+    import espece
+    espece.show(engine, species_table)

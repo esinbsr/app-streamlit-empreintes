@@ -5,6 +5,13 @@
     background-color: #30C48D;
 }
 
+.stSidebar {
+    background-color: #000000;
+}
+.stSidebar font{
+    color: #30C48D;
+}
+
 font {
     color: rgb(0, 0, 0);
 }
