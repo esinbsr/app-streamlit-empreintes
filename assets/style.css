@@ -1,23 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
 /* ---- Fond général ---- */
 .stApp {
-    background: linear-gradient(135deg, #30C48D 0%, #1f9a6a 100%);
-    color: #ffffff;
-    font-family: "Trebuchet MS", sans-serif;
+    font-family: "Roboto", sans-serif;
+    background-color: #30C48D;
+}
+
+font {
+    color: rgb(0, 0, 0);
 }
 
 /* ---- Titres ---- */
-h1, h2, h3, h4, h5, h6 {
+
+h1 {
+    font-size: 32px;
+}
+
+h2 {
+    font-size: 24px;
+}
+
+h3 {
+    font-size: 20px;
+}
+
+p {
+    font-size: 16px;
+}
+
+h1, h2, h3 {
     text-align: center;
-    font-weight: 700;
-    color: #ffffff;
-    text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+    font-family: "Roboto", sans-serif!important;
+}
+
+.st-emotion-cache-kt79cc font, .st-emotion-cache-ymevew font {
+    color: #ffffff!important;
+}
+
+.st-emotion-cache-zh4rd8 font{
+    color: #ffffff!important;
 }
 
 /* ---- Conteneur principal ---- */
 .block-container {
     max-width: 1000px;
     margin: auto;
-    background: rgba(255, 255, 255, 0.05);
     padding: 2rem;
     border-radius: 20px;
     box-shadow: 0 8px 20px rgba(0,0,0,0.3);
@@ -37,6 +63,10 @@ button[kind="primary"]:hover {
     transform: scale(1.05);
 }
 
+button{
+    color:rgb(255, 255, 255)!important;
+}
+
 /* ---- Cartes infos espèces ---- */
 .species-card {
     background: rgba(255,255,255,0.1);
@@ -48,6 +78,10 @@ button[kind="primary"]:hover {
 }
 .species-card p span.label {
     font-weight: 700;
+}
+
+.species-card p {
+    font-family: "Roboto", sans-serif!important;
 }
 
 /* ---- Méthodes ---- */

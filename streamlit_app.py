@@ -9,7 +9,7 @@ from keras.models import load_model
 import geocoder
 
 # configuration  ***************************************************************
-st.set_page_config(page_title="Identification d'empreintes animales 🐾", layout="wide")
+st.set_page_config(page_title="Identification d'empreintes animales (icône 🐾)", layout="wide")
 
 MODEL_PATH = "./empreintes_model.keras"
 IMG_SIZE = (224, 224)
@@ -91,24 +91,28 @@ def get_gps_from_exif(img):
         return None, None
 
 # interface ***************************************************************
-st.title("Identification d'empreintes animales 🐾")
-st.write("## Choisis une méthode :")
+
+st.markdown('<html lang="fr">', unsafe_allow_html=True)
+
+
+st.title("Identification d'empreintes animales")
+st.subheader("Choisis une méthode :")
 
 col1, col2 = st.columns(2)
 uploaded_image = None
 
 with col1:
-    st.markdown('<h3 class="method-box">📷 Caméra</h3>', unsafe_allow_html=True)
-    uploaded_image = st.camera_input("Prends une photo de l’empreinte")
+    st.header("📷 Caméra")
+    uploaded_image = st.camera_input("Prends une photo de l’empreinte (ouvrir caméra)")
 
 with col2:
-    st.markdown('<h3 class="method-box">📂 Téléverser une image</h3>', unsafe_allow_html=True)
-    uploaded_image = st.file_uploader("Téléverse une image", type=["png", "jpg", "jpeg"])
+    st.header("📂 Téléverser une image")
+    uploaded_image = st.file_uploader("Téléverse une image (sélectionne un fichier)", type=["png", "jpg", "jpeg"])
 
 # traitement image 
 if uploaded_image is not None:
     image = Image.open(uploaded_image).convert("RGB")
-    st.image(image, caption="Image sélectionnée", use_container_width=True)
+    st.image(image, caption="Image sélectionnée (photo de l'empreinte)", use_container_width=True)
 
     latitude, longitude = get_gps_from_exif(image)
     if latitude is None or longitude is None:
@@ -126,26 +130,22 @@ if uploaded_image is not None:
     pred_confidence = float(preds[0][pred_index] * 100)
     pred_class_name = class_names[pred_index]
 
-    st.success(f"C'est un {pred_class_name} avec {pred_confidence:.2f}% de confiance !")
+    st.success(f"✅ C'est un {pred_class_name} avec {pred_confidence:.2f}% de confiance.")
 
     query = session.query(species_table).filter_by(species_name=pred_class_name).first()
     species_id = query.species_id if query else None
 
     if query:
-        st.markdown(f"""
-        <div class="species-card">
-            <h3>{pred_class_name} 🐾</h3>
-            <p><span class="label">Nom scientifique :</span> {query.latin_name}</p>
-            <p><span class="label">Description :</span> {query.description}</p>
-            <p><span class="label">Famille :</span> {query.family}</p>
-            <p><span class="label">Taille / habitat :</span> {query.size} / {query.habitat}</p>
-            <p><span class="label">Région :</span> {query.region}</p>
-            <p><span class="label">Fun fact :</span> {query.fun_fact}</p>
-        </div>
-        """, unsafe_allow_html=True)
-        st.image(query.image_link, use_container_width=True)
+        st.subheader(f"{pred_class_name}")
+        st.markdown(f"**Nom scientifique :** {query.latin_name}")
+        st.markdown(f"**Description :** {query.description}")
+        st.markdown(f"**Famille :** {query.family}")
+        st.markdown(f"**Taille / habitat :** {query.size} / {query.habitat}")
+        st.markdown(f"**Région :** {query.region}")
+        st.markdown(f"**Fun fact :** {query.fun_fact}")
+        st.image(query.image_link, caption=f"Photo représentative de l'espèce : {pred_class_name}", use_container_width=True)
     else:
-        st.warning("Aucune information trouvée dans la base pour cette espèce.")
+        st.warning("⚠️ Aucune information trouvée dans la base pour cette espèce.")
 
     if pred_confidence >= 70:
         save_path = os.path.join(UPLOAD_DIR, f"{pred_class_name}_{np.random.randint(1000)}.png")
